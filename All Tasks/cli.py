@@ -4,7 +4,7 @@ def report_error(line_num, message):
     sys.stderr.write(f"Error (line {line_num}): {message}\n")
     sys.exit(1)
 
-def prase_cil_args(argv):
+def parse_cil_args(argv):
     if len (argv) < 2:
         sys.stderr.write("Usage: python interpreter.py program.mas [--input v1 v2 ...] [--trace]\n")
         sys.exit(1)
