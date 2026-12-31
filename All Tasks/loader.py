@@ -35,3 +35,71 @@ def load_program(parsed_lines):
             symbol_table[lbl] = addr
         addr += 1
 
+    # --- Pass 2 ---
+    for item in parsed_lines:
+        line_num = item["line_num"]
+        op = item["opcode"]
+        arg = item["operand"]
+        addr = item["addr"]
+
+        if op in ZERO_OPERAND_OPS:
+            if arg is not None:
+                report_error(line_num, f"Extra operand for '{op}'")
+            memory[addr] = {
+                "type": "inst", "op": op, "operand": None,
+                "line_num": line_num, "text": item["raw_text"]
+            }
+
+        elif op in ONE_OPERAND_OPS:
+            if arg is None:
+                report_error(line_num, f"Missing operand for '{op}'")
+
+            if op == "dec":
+                try:
+                    val = int(arg, 10)
+                except ValueError:
+                    report_error(line_num, f"Invalid decimal '{arg}'")
+                if val < -32768 or val > 32767:
+                    report_error(line_num, f"Number out of range '{arg}'")
+                memory[addr] = {"type": "data", "value": to_signed_16(val), "line_num": line_num}
+
+            elif op == "hex":
+                if len(arg) > 4:
+                    report_error(line_num, f"Number out of range '{arg}'")
+                try:
+                    val = int(arg, 16)
+                except ValueError:
+                    report_error(line_num, f"Invalid hex '{arg}'")
+                if val < 0 or val > 0xFFFF:
+                    report_error(line_num, f"Number out of range '{arg}'")
+                memory[addr] = {"type": "data", "value": to_signed_16(val), "line_num": line_num}
+
+            elif op == "skipcond":
+                if arg not in ("000", "400", "800"):
+                    report_error(line_num, f"Invalid Skipcond condition '{arg}'")
+                memory[addr] = {
+                    "type": "inst", "op": op, "operand": arg,
+                    "line_num": line_num, "text": item["raw_text"]
+                }
+
+            else:
+                if arg in symbol_table:
+                    target_addr = symbol_table[arg]
+                elif is_valid_hex_addr(arg):
+                    target_addr = int(arg, 16)
+                else:
+                    try:
+                        if int(arg, 16) >= 4096:
+                            report_error(line_num, f"Address out of range '{arg}'")
+                    except ValueError:
+                        pass
+                    report_error(line_num, f"Undefined label '{arg}'")
+
+                memory[addr] = {
+                    "type": "inst", "op": op, "operand": target_addr,
+                    "line_num": line_num, "text": item["raw_text"]
+                }
+        else:
+            report_error(line_num, f"Unknown instruction '{op}'")
+
+    return memory
